@@ -244,178 +244,187 @@ class _LandingScreenState extends State<LandingScreen> {
 
           // 2. Main Scroll Content
           SafeArea(
-            child: Column(
-              children: [
-                // Top Custom Header / App Bar
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  child: Row(
-                    children: [
-                      // Latee Logo Avatar
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.15),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        padding: const EdgeInsets.all(3),
-                        child: ClipOval(
-                          child: Image.asset(
-                            'assets/images/logo.jpg',
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const Icon(
-                              Icons.account_balance_rounded,
-                              color: AppTheme.primary,
-                              size: 24,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  'Donasi Latee',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.22),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    'RESMI',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                    ),
-                                  ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Column(
+                  children: [
+                    // Top Custom Header / App Bar
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      child: Row(
+                        children: [
+                          // Latee Logo Avatar
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.15),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
                                 ),
                               ],
                             ),
-                            Text(
-                              'Pondok Pesantren Annuqayah Latee',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
-                                color: Colors.white.withValues(alpha: 0.85),
-                                fontWeight: FontWeight.w500,
+                            padding: const EdgeInsets.all(3),
+                            child: ClipOval(
+                              child: Image.asset(
+                                'assets/images/logo.jpg',
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.account_balance_rounded,
+                                  color: AppTheme.primary,
+                                  size: 24,
+                                ),
                               ),
-                              overflow: TextOverflow.ellipsis,
                             ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        'Donasi Latee',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                          letterSpacing: -0.2,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(alpha: 0.22),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'RESMI',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  'Pondok Pesantren Annuqayah Latee',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11,
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (widget.isFromProfile)
+                            IconButton(
+                              icon: const Icon(Icons.close_rounded, color: Colors.white),
+                              onPressed: () => Navigator.pop(context),
+                            )
+                          else
+                            ElevatedButton.icon(
+                              onPressed: _navigateToLogin,
+                              icon: const Icon(Icons.login_rounded, size: 16),
+                              label: Text(
+                                'Login',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: const Color(0xFF0077B6),
+                                elevation: 2,
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+
+                    // Scrollable Body
+                    Expanded(
+                      child: SingleChildScrollView(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SizedBox(height: 10),
+
+                            // HERO CARD
+                            _buildHeroCard(),
+
+                            const SizedBox(height: 24),
+
+                            // QUICK STAT HIGHLIGHTS
+                            _buildQuickStatHighlights(),
+
+                            const SizedBox(height: 28),
+
+                            // SECTION 1: INFORMASI SISTEM 5W + 1H
+                            _buildSectionHeader(
+                              key: _infoKey,
+                              badge: 'INFORMASI SISTEM',
+                              title: 'Mengenal Donasi Latee (5W + 1H)',
+                              subtitle: 'Penjelasan menyeluruh tentang tujuan, sasaran, dan cara kerja sistem.',
+                              icon: Icons.menu_book_rounded,
+                            ),
+                            const SizedBox(height: 14),
+                            _build5W1HInteractive(),
+
+                            const SizedBox(height: 32),
+
+                            // SECTION 2: TATA CARA PENGGUNAAN
+                            _buildSectionHeader(
+                              key: _guideKey,
+                              badge: 'PANDUAN OPERASIONAL',
+                              title: 'Tata Cara & Alur Penggunaan',
+                              subtitle: '6 langkah mudah pelaporan arus kas pos dan logistik material.',
+                              icon: Icons.route_rounded,
+                            ),
+                            const SizedBox(height: 14),
+                            _buildUserGuideList(),
+
+                            const SizedBox(height: 32),
+
+                            // SECTION 3: FITUR UNGGULAN
+                            _buildFeaturePills(),
+
+                            const SizedBox(height: 32),
+
+                            // BOTTOM CTA CARD (LOGIN)
+                            if (!widget.isFromProfile) ...[
+                              _buildBottomCtaCard(),
+                              const SizedBox(height: 40),
+                            ] else ...[
+                              const SizedBox(height: 24),
+                            ],
                           ],
                         ),
                       ),
-                      if (widget.isFromProfile)
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded, color: Colors.white),
-                          onPressed: () => Navigator.pop(context),
-                        )
-                      else
-                        ElevatedButton.icon(
-                          onPressed: _navigateToLogin,
-                          icon: const Icon(Icons.login_rounded, size: 16),
-                          label: Text(
-                            'Login',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12,
-                            ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: const Color(0xFF0077B6),
-                            elevation: 2,
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-
-                // Scrollable Body
-                Expanded(
-                  child: SingleChildScrollView(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 10),
-
-                        // HERO CARD
-                        _buildHeroCard(),
-
-                        const SizedBox(height: 24),
-
-                        // QUICK STAT HIGHLIGHTS
-                        _buildQuickStatHighlights(),
-
-                        const SizedBox(height: 28),
-
-                        // SECTION 1: INFORMASI SISTEM 5W + 1H
-                        _buildSectionHeader(
-                          key: _infoKey,
-                          badge: 'INFORMASI SISTEM',
-                          title: 'Mengenal Donasi Latee (5W + 1H)',
-                          subtitle: 'Penjelasan menyeluruh tentang tujuan, sasaran, dan cara kerja sistem.',
-                          icon: Icons.menu_book_rounded,
-                        ),
-                        const SizedBox(height: 14),
-                        _build5W1HInteractive(),
-
-                        const SizedBox(height: 32),
-
-                        // SECTION 2: TATA CARA PENGGUNAAN
-                        _buildSectionHeader(
-                          key: _guideKey,
-                          badge: 'PANDUAN OPERASIONAL',
-                          title: 'Tata Cara & Alur Penggunaan',
-                          subtitle: '6 langkah mudah pelaporan arus kas pos dan logistik material.',
-                          icon: Icons.route_rounded,
-                        ),
-                        const SizedBox(height: 14),
-                        _buildUserGuideList(),
-
-                        const SizedBox(height: 32),
-
-                        // SECTION 3: FITUR UNGGULAN
-                        _buildFeaturePills(),
-
-                        const SizedBox(height: 32),
-
-                        // BOTTOM CTA CARD (LOGIN)
-                        if (!widget.isFromProfile) ...[
-                          _buildBottomCtaCard(),
-                          const SizedBox(height: 40),
-                        ] else ...[
-                          const SizedBox(height: 24),
-                        ],
-                      ],
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ],
@@ -642,13 +651,15 @@ class _LandingScreenState extends State<LandingScreen> {
                 child: Icon(icon, size: 16, color: const Color(0xFF0077B6)),
               ),
               const SizedBox(width: 8),
-              Text(
-                badge,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0077B6),
-                  letterSpacing: 0.5,
+              Expanded(
+                child: Text(
+                  badge,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF0077B6),
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ),
             ],
@@ -680,6 +691,7 @@ class _LandingScreenState extends State<LandingScreen> {
     final active = _info5W1H[_selected5W1HIndex];
 
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
@@ -689,46 +701,45 @@ class _LandingScreenState extends State<LandingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Horizontal Selector Bar (What, Who, Where, When, Why, How)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(12),
-            child: Row(
+          // Selector Bar (What, Who, Where, When, Why, How) dengan Wrap agar rapi & selalu punya padding kiri-kanan
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: List.generate(_info5W1H.length, (idx) {
                 final item = _info5W1H[idx];
                 final isSelected = _selected5W1HIndex == idx;
                 final Color color = item['color'] as Color;
 
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: InkWell(
-                    onTap: () => setState(() => _selected5W1HIndex = idx),
-                    borderRadius: BorderRadius.circular(12),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isSelected ? color : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            item['icon'] as IconData,
-                            size: 15,
-                            color: isSelected ? Colors.white : AppTheme.textMuted,
+                return InkWell(
+                  onTap: () => setState(() => _selected5W1HIndex = idx),
+                  borderRadius: BorderRadius.circular(12),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: isSelected ? color : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          item['icon'] as IconData,
+                          size: 15,
+                          color: isSelected ? Colors.white : AppTheme.textMuted,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          item['code'] as String,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: isSelected ? Colors.white : AppTheme.textBody,
                           ),
-                          const SizedBox(width: 6),
-                          Text(
-                            item['code'] as String,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: isSelected ? Colors.white : AppTheme.textBody,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 );
@@ -740,7 +751,7 @@ class _LandingScreenState extends State<LandingScreen> {
 
           // Detail Content of Active 5W 1H
           Padding(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -771,6 +782,7 @@ class _LandingScreenState extends State<LandingScreen> {
                               fontWeight: FontWeight.w800,
                               color: AppTheme.textMain,
                             ),
+                            softWrap: true,
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -780,6 +792,7 @@ class _LandingScreenState extends State<LandingScreen> {
                               fontWeight: FontWeight.w600,
                               color: active['color'] as Color,
                             ),
+                            softWrap: true,
                           ),
                         ],
                       ),
@@ -794,6 +807,7 @@ class _LandingScreenState extends State<LandingScreen> {
                     color: AppTheme.textBody,
                     height: 1.5,
                   ),
+                  softWrap: true,
                 ),
                 const SizedBox(height: 14),
                 // Bullet points
@@ -820,6 +834,7 @@ class _LandingScreenState extends State<LandingScreen> {
                               color: AppTheme.textBody,
                               height: 1.45,
                             ),
+                            softWrap: true,
                           ),
                         ),
                       ],
@@ -936,6 +951,46 @@ class _LandingScreenState extends State<LandingScreen> {
       },
     ];
 
+    Widget buildFeatureCard(Map<String, dynamic> f) {
+      final color = f['color'] as Color;
+      return Container(
+        clipBehavior: Clip.antiAlias,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(f['icon'] as IconData, color: color, size: 22),
+            const SizedBox(height: 8),
+            Text(
+              f['title'] as String,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.textMain,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              f['desc'] as String,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 10,
+                color: AppTheme.textMuted,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -948,58 +1003,26 @@ class _LandingScreenState extends State<LandingScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        GridView.builder(
-          physics: const NeverScrollableScrollPhysics(),
-          shrinkWrap: true,
-          itemCount: features.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 1.35,
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: buildFeatureCard(features[0])),
+              const SizedBox(width: 10),
+              Expanded(child: buildFeatureCard(features[1])),
+            ],
           ),
-          itemBuilder: (context, idx) {
-            final f = features[idx];
-            final color = f['color'] as Color;
-
-            return Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(f['icon'] as IconData, color: color, size: 22),
-                  const SizedBox(height: 6),
-                  Text(
-                    f['title'] as String,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.textMain,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    f['desc'] as String,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 10,
-                      color: AppTheme.textMuted,
-                      height: 1.3,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            );
-          },
+        ),
+        const SizedBox(height: 10),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: buildFeatureCard(features[2])),
+              const SizedBox(width: 10),
+              Expanded(child: buildFeatureCard(features[3])),
+            ],
+          ),
         ),
       ],
     );

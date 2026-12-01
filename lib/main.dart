@@ -3,7 +3,6 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'services/auth_service.dart';
 import 'services/api_service.dart';
 import 'screens/landing_screen.dart';
-import 'screens/login_screen.dart';
 import 'screens/home_screen.dart';
 import 'utils/app_theme.dart';
 

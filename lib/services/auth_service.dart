@@ -61,7 +61,13 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<void> setBaseUrl(String newUrl) async {
-    _baseUrl = newUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    var cleaned = newUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (cleaned.endsWith('/api')) {
+      cleaned = cleaned.substring(0, cleaned.length - 4);
+    } else if (cleaned.endsWith('/health')) {
+      cleaned = cleaned.substring(0, cleaned.length - 7);
+    }
+    _baseUrl = cleaned.replaceAll(RegExp(r'/+$'), '');
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_baseUrlKey, _baseUrl);
     notifyListeners();

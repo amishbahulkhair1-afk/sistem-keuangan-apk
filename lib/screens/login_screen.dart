@@ -34,28 +34,40 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _handleLogin() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      setState(() {
+        _errorMessage = 'Email dan kata sandi wajib diisi.';
+      });
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      final res = await widget.apiService.login(
-        _emailController.text.trim(),
-        _passwordController.text,
-      );
+      final res = await widget.apiService.login(email, password);
 
       if (!mounted) return;
 
-      if (!res['success']) {
+      if (res['success'] == true) {
+        // Tutup halaman login yang di-push dari LandingScreen agar HomeScreen langsung tampil
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
+      } else {
         setState(() {
-          _errorMessage = res['message'];
+          _errorMessage = res['message']?.toString() ?? 'Login gagal.';
         });
       }
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'Gagal terhubung ke server backend.\nPastikan perangkat terhubung ke internet.';
+        _errorMessage = 'Gagal terhubung ke server backend (${widget.authService.baseUrl}).\nDetail: $e';
       });
     } finally {
       if (mounted) {
@@ -240,10 +252,24 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
 
             SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                  child: Column(
+              child: Stack(
+                children: [
+                  if (Navigator.of(context).canPop())
+                    Positioned(
+                      top: 8,
+                      left: 12,
+                      child: IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                        tooltip: 'Kembali ke Informasi Sistem',
+                      ),
+                    ),
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                        child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       // Top App Brand Logo Circle
@@ -363,6 +389,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           TextField(
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
                             style: GoogleFonts.plusJakartaSans(fontSize: 14),
                             decoration: const InputDecoration(
                               labelText: 'Email Petugas',
@@ -375,6 +402,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           TextField(
                             controller: _passwordController,
                             obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) {
+                              if (!_isLoading) _handleLogin();
+                            },
                             style: GoogleFonts.plusJakartaSans(fontSize: 14),
                             decoration: InputDecoration(
                               labelText: 'Kata Sandi',
@@ -485,6 +516,9 @@ class _LoginScreenState extends State<LoginScreen> {
         ],
       ),
     ),
-  );
+  ],
+),
+),
+);
 }
 }
