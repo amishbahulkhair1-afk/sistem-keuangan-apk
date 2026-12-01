@@ -4,6 +4,7 @@ import '../models/category_model.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../utils/app_theme.dart';
+import 'landing_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   final AuthService authService;
@@ -322,6 +323,26 @@ class ProfileScreen extends StatelessWidget {
                       iconColor: AppTheme.income,
                       title: 'Mode Sinkronisasi',
                       subtitle: 'Realtime Online Server',
+                    ),
+                    const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
+                    _buildSettingTile(
+                      icon: Icons.menu_book_rounded,
+                      iconColor: const Color(0xFF0077B6),
+                      title: 'Tentang & Panduan Aplikasi',
+                      subtitle: 'Informasi sistem (5W+1H) & tata cara pemakaian',
+                      trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => LandingScreen(
+                              authService: authService,
+                              apiService: apiService,
+                              isFromProfile: true,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                     const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
                     _buildSettingTile(
