@@ -11,6 +11,8 @@ class TransactionModel {
   final String? keterangan;
   final String? buktiFoto;
   final String? qrisReffId;
+  final String source; // 'pos' / 'pusat'
+  final String paymentStatus; // 'lunas' / 'hutang'
 
   TransactionModel({
     required this.id,
@@ -25,9 +27,14 @@ class TransactionModel {
     this.keterangan,
     this.buktiFoto,
     this.qrisReffId,
+    this.source = 'pos',
+    this.paymentStatus = 'lunas',
   });
 
-  factory TransactionModel.fromJson(Map<String, dynamic> json) {
+  factory TransactionModel.fromJson(Map<String, dynamic> json, {String defaultSource = 'pos'}) {
+    final rawSource = json['source']?.toString() ?? defaultSource;
+    final pStatus = (json['payment_status']?.toString().toLowerCase()) ?? 'lunas';
+
     return TransactionModel(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id'].toString()) ?? 0,
       tanggal: json['tanggal'] ?? json['transaction_date'] ?? '-',
@@ -43,8 +50,12 @@ class TransactionModel {
       keterangan: json['keterangan'] ?? json['description'],
       buktiFoto: json['bukti_foto'],
       qrisReffId: json['qris_reff_id'],
+      source: rawSource,
+      paymentStatus: pStatus,
     );
   }
 
   bool get isIncome => jenis == 'income' || jenis == 'masuk';
+  bool get isPos => source == 'pos';
+  bool get isHutang => paymentStatus == 'hutang';
 }

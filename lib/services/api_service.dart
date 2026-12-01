@@ -149,7 +149,7 @@ class ApiService {
     final response = await http.get(uri, headers: _headers);
     if (response.statusCode == 200) {
       final List list = jsonDecode(response.body);
-      return list.map((e) => TransactionModel.fromJson(e)).toList();
+      return list.map((e) => TransactionModel.fromJson(e, defaultSource: 'pusat')).toList();
     }
     return [];
   }
@@ -210,7 +210,7 @@ class ApiService {
       final data = jsonDecode(response.body);
       final List txList = data['transactions'] ?? [];
       return {
-        'transactions': txList.map((e) => TransactionModel.fromJson(e)).toList(),
+        'transactions': txList.map((e) => TransactionModel.fromJson(e, defaultSource: 'pos')).toList(),
         'summary': data['summary'] ?? {},
       };
     }
@@ -222,6 +222,7 @@ class ApiService {
     required String transactionDate,
     required String type,
     String? categoryTxType,
+    String paymentStatus = 'lunas',
     required double amount,
     String? recipientOrSender,
     String? description,
@@ -245,6 +246,7 @@ class ApiService {
     request.fields['transaction_date'] = transactionDate;
     request.fields['type'] = type;
     request.fields['category_tx_type'] = categoryTxType ?? 'operasional_lapangan';
+    request.fields['payment_status'] = paymentStatus;
     request.fields['amount'] = amount.toString();
     if (recipientOrSender != null) request.fields['recipient_or_sender'] = recipientOrSender;
     if (description != null) request.fields['description'] = description;
@@ -327,6 +329,12 @@ class ApiService {
     return streamedResponse.statusCode == 200 || streamedResponse.statusCode == 201;
   }
 
+  Future<bool> deleteMaterialTransaction(int id) async {
+    final uri = Uri.parse('$_baseUrl/api/materials/transactions/$id');
+    final response = await http.delete(uri, headers: _headers);
+    return response.statusCode == 200;
+  }
+
   // --- HUTANG & PIUTANG ---
   Future<List<DebtTransactionModel>> getDebts({int? categoryId, String? debtType}) async {
     var query = '';
@@ -393,6 +401,12 @@ class ApiService {
 
     final streamedResponse = await request.send();
     return streamedResponse.statusCode == 200 || streamedResponse.statusCode == 201;
+  }
+
+  Future<bool> deleteDebt(int id) async {
+    final uri = Uri.parse('$_baseUrl/api/debts/$id');
+    final response = await http.delete(uri, headers: _headers);
+    return response.statusCode == 200;
   }
 
   // --- DONATUR CRM ---

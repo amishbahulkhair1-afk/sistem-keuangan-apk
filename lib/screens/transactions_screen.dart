@@ -97,31 +97,54 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: tx.isIncome ? AppTheme.incomeBg : AppTheme.expenseBg,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          tx.isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
-                          size: 14,
-                          color: tx.isIncome ? AppTheme.income : AppTheme.expense,
+                  Wrap(
+                    spacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: tx.isIncome ? AppTheme.incomeBg : AppTheme.expenseBg,
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          tx.isIncome ? 'Kas Masuk / Donasi' : 'Kas Keluar / Belanja',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: tx.isIncome ? AppTheme.income : AppTheme.expense,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              tx.isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
+                              size: 13,
+                              color: tx.isIncome ? AppTheme.income : AppTheme.expense,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              tx.isIncome ? 'Kas Masuk / Donasi' : 'Kas Keluar / Belanja',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: tx.isIncome ? AppTheme.income : AppTheme.expense,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (tx.isHutang)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            border: Border.all(color: const Color(0xFFEF4444)),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            'Bon / Hutang',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFFEF4444),
+                            ),
                           ),
                         ),
-                      ],
-                    ),
+                    ],
                   ),
                   Text(
                     tx.tanggal,
@@ -144,6 +167,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               _buildDetailRow('Pihak / Donatur', tx.donatur),
               _buildDetailRow('Pos Program', tx.posProgram),
               _buildDetailRow('Metode / Jenis', tx.metode),
+              _buildDetailRow('Asal Modul', tx.isPos ? 'Kas Pos Lapangan' : 'Donasi / Rekening Pusat'),
+              if (!tx.isIncome)
+                _buildDetailRow('Status Bayar', tx.isHutang ? 'Hutang / Bon Toko (Belum Bayar)' : 'Lunas (Kas Keluar)'),
               if (tx.keterangan != null && tx.keterangan!.isNotEmpty)
                 _buildDetailRow('Keterangan', tx.keterangan!),
               if (tx.qrisReffId != null)
@@ -198,8 +224,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         );
                         if (confirm == true) {
                           Navigator.pop(ctx);
-                          await widget.apiService.deleteTransaction(tx.id);
-                          await widget.apiService.deletePosTransaction(tx.id);
+                          if (tx.isPos) {
+                            await widget.apiService.deletePosTransaction(tx.id);
+                          } else {
+                            await widget.apiService.deleteTransaction(tx.id);
+                          }
                           _fetchTransactions();
                           widget.onRefreshNeeded();
                         }
@@ -562,12 +591,39 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                           const SizedBox(height: 3),
-                                          Text(
-                                            '${tx.tanggal} • ${tx.metode}',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 11,
-                                              color: AppTheme.textMuted,
-                                            ),
+                                          Row(
+                                            children: [
+                                              if (tx.isHutang) ...[
+                                                Container(
+                                                  margin: const EdgeInsets.only(right: 6),
+                                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFFFEF2F2),
+                                                    border: Border.all(color: const Color(0xFFEF4444)),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                  ),
+                                                  child: Text(
+                                                    'HUTANG',
+                                                    style: GoogleFonts.plusJakartaSans(
+                                                      fontSize: 9,
+                                                      fontWeight: FontWeight.w800,
+                                                      color: const Color(0xFFEF4444),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                              Expanded(
+                                                child: Text(
+                                                  '${tx.tanggal} • ${tx.metode}',
+                                                  style: GoogleFonts.plusJakartaSans(
+                                                    fontSize: 11,
+                                                    color: AppTheme.textMuted,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ],
                                       ),

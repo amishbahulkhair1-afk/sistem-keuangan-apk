@@ -42,7 +42,7 @@ class ProfileScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Gunakan http://10.0.2.2:8000 untuk Android Emulator, http://localhost:8000 untuk Web/Desktop, atau IP LAN komputer/domain server untuk HP fisik.',
+              'Gunakan https://backend-donasi.annuqayahlatee.id untuk server produksi, http://10.0.2.2:8000 untuk Android Emulator, atau http://localhost:8000 untuk Web/Desktop.',
               style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.textMuted, height: 1.4),
             ),
             const SizedBox(height: 16),

@@ -266,6 +266,168 @@ class _DebtScreenState extends State<DebtScreen> with SingleTickerProviderStateM
     );
   }
 
+  void _showDebtDetailSheet(DebtTransactionModel tx) {
+    final isHutang = tx.isHutang;
+    final isBayar = tx.type.endsWith('bayar');
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(4)),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isHutang ? AppTheme.expenseBg : AppTheme.incomeBg,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      _formatDebtType(tx.type),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: isHutang ? AppTheme.expense : AppTheme.income,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    tx.tanggal,
+                    style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.textMuted, fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                Formatters.formatCurrency(tx.amount),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  color: isBayar ? AppTheme.income : AppTheme.expense,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Divider(color: Color(0xFFF1F5F9)),
+              _buildDetailRow('Pihak Terkait', tx.partyName),
+              _buildDetailRow('Jenis Transaksi', _formatDebtType(tx.type)),
+              if (tx.posName.isNotEmpty) _buildDetailRow('Pos Program', tx.posName),
+              if (tx.description != null && tx.description!.isNotEmpty)
+                _buildDetailRow('Keterangan', tx.description!),
+
+              if (tx.buktiFoto != null && tx.buktiFoto!.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text('Lampiran Bukti / Nota:', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 13, color: AppTheme.textMain)),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.network(
+                    '${widget.apiService.authService.baseUrl}${tx.buktiFoto}',
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    errorBuilder: (c, error, stackTrace) => Container(
+                      height: 100,
+                      decoration: BoxDecoration(color: AppTheme.surfaceMuted, borderRadius: BorderRadius.circular(16)),
+                      child: const Center(child: Text('Foto tidak dapat dimuat', style: TextStyle(color: AppTheme.textMuted))),
+                    ),
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        side: BorderSide(color: AppTheme.expense.withValues(alpha: 0.3)),
+                        foregroundColor: AppTheme.expense,
+                      ),
+                      onPressed: () async {
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (c) => AlertDialog(
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                            title: const Text('Hapus Transaksi Hutang?'),
+                            content: const Text('Apakah Anda yakin ingin membatalkan transaksi hutang/piutang ini? Transaksi kas pos terkait juga akan disinkronkan.'),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.expense, foregroundColor: Colors.white),
+                                onPressed: () => Navigator.pop(c, true),
+                                child: const Text('Hapus'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirm == true) {
+                          Navigator.pop(ctx);
+                          final ok = await widget.apiService.deleteDebt(tx.id);
+                          if (ok) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Catatan hutang berhasil dihapus')),
+                            );
+                            _loadData();
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Gagal menghapus transaksi hutang')),
+                            );
+                          }
+                        }
+                      },
+                      child: const Text('Hapus Transaksi Hutang'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.textMuted)),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textMain),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showProofDialog(String imageUrl, String title) {
     showDialog(
       context: context,
@@ -818,84 +980,85 @@ class _DebtScreenState extends State<DebtScreen> with SingleTickerProviderStateM
                       final isHutang = tx.isHutang;
                       final isBayar = tx.type.endsWith('bayar');
 
-                      return Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: const Color(0xFFE5EBF2), width: 1.2),
-                          boxShadow: AppTheme.cardShadow,
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: isHutang ? AppTheme.expenseBg : AppTheme.incomeBg,
-                                borderRadius: BorderRadius.circular(14),
+                      return InkWell(
+                        onTap: () => _showDebtDetailSheet(tx),
+                        borderRadius: BorderRadius.circular(18),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: const Color(0xFFE5EBF2), width: 1.2),
+                            boxShadow: AppTheme.cardShadow,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: isHutang ? AppTheme.expenseBg : AppTheme.incomeBg,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Icon(
+                                  isHutang ? Icons.money_off_rounded : Icons.attach_money_rounded,
+                                  color: isHutang ? AppTheme.expense : AppTheme.income,
+                                  size: 18,
+                                ),
                               ),
-                              child: Icon(
-                                isHutang ? Icons.money_off_rounded : Icons.attach_money_rounded,
-                                color: isHutang ? AppTheme.expense : AppTheme.income,
-                                size: 18,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tx.partyName,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13,
+                                        color: AppTheme.textMain,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${_formatDebtType(tx.type)}${tx.description != null && tx.description!.isNotEmpty ? " • ${tx.description}" : ""}',
+                                      style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textMuted),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(
-                                    tx.partyName,
+                                    Formatters.formatCurrency(tx.amount),
                                     style: GoogleFonts.plusJakartaSans(
                                       fontWeight: FontWeight.w800,
                                       fontSize: 13,
-                                      color: AppTheme.textMain,
+                                      color: isBayar ? AppTheme.income : AppTheme.expense,
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 2),
-                                  Text(
-                                    '${_formatDebtType(tx.type)}${tx.description != null && tx.description!.isNotEmpty ? " • ${tx.description}" : ""}',
-                                    style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textMuted),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        tx.tanggal,
+                                        style: GoogleFonts.plusJakartaSans(fontSize: 10, color: AppTheme.textLight, fontWeight: FontWeight.w500),
+                                      ),
+                                      if (tx.buktiFoto != null && tx.buktiFoto!.isNotEmpty) ...[
+                                        const SizedBox(width: 4),
+                                        const Icon(Icons.receipt_rounded, size: 12, color: AppTheme.primary),
+                                      ],
+                                    ],
                                   ),
                                 ],
                               ),
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  Formatters.formatCurrency(tx.amount),
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 13,
-                                    color: isBayar ? AppTheme.income : AppTheme.expense,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      tx.tanggal,
-                                      style: GoogleFonts.plusJakartaSans(fontSize: 10, color: AppTheme.textLight, fontWeight: FontWeight.w500),
-                                    ),
-                                    if (tx.buktiFoto != null && tx.buktiFoto!.isNotEmpty) ...[
-                                      const SizedBox(width: 4),
-                                      InkWell(
-                                        onTap: () => _showProofDialog('${widget.apiService.authService.baseUrl}${tx.buktiFoto}', tx.partyName),
-                                        child: const Icon(Icons.receipt_rounded, size: 12, color: AppTheme.primary),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       );
                     },

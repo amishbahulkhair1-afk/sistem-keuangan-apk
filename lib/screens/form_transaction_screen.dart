@@ -32,12 +32,15 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
   String _categoryTxType = 'belanja_material';
   late int? _selectedCategoryId;
   String _metode = 'kas_tunai';
+  String _paymentStatus = 'lunas'; // 'lunas' / 'hutang'
   final _nominalController = TextEditingController();
   final _namaPihakController = TextEditingController();
   final _keteranganController = TextEditingController();
 
   Map<String, dynamic>? _neracaData;
   bool _isLoadingNeraca = false;
+
+  bool get _showPaymentStatusToggle => _jenis == 'expense' && _categoryTxType != 'hutang_bayar';
 
   bool get _isMaterialPurchase {
     if (_jenis != 'expense') return false;
@@ -335,6 +338,7 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
         transactionDate: dateStr,
         type: 'expense',
         categoryTxType: _categoryTxType,
+        paymentStatus: _showPaymentStatusToggle ? _paymentStatus : 'lunas',
         amount: nominal > 0 ? nominal : (qty * price),
         recipientOrSender: _namaPihakController.text.trim().isNotEmpty ? _namaPihakController.text.trim() : null,
         description: _keteranganController.text.trim().isNotEmpty ? _keteranganController.text.trim() : null,
@@ -354,6 +358,7 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
         transactionDate: dateStr,
         type: 'income',
         categoryTxType: _categoryTxType,
+        paymentStatus: 'lunas',
         amount: nominal,
         recipientOrSender: _namaPihakController.text.trim().isNotEmpty ? _namaPihakController.text.trim() : null,
         description: _keteranganController.text.trim().isNotEmpty ? _keteranganController.text.trim() : null,
@@ -366,7 +371,9 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
 
     if (success) {
       String msg;
-      if (_isMaterialPurchase) {
+      if (_paymentStatus == 'hutang' && _showPaymentStatusToggle) {
+        msg = 'Belanja bon/hutang dicatat! Otomatis masuk ke modul Hutang & Neraca Pos tanpa potong kas tunai.';
+      } else if (_isMaterialPurchase) {
         msg = 'Belanja material dicatat! Kas pos berkurang & stok logistik otomatis bertambah di Neraca.';
       } else if (_categoryTxType == 'hutang_bayar') {
         msg = 'Pelunasan hutang dicatat! Sisa hutang di modul Hutang otomatis berkurang.';
@@ -786,6 +793,129 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
                           ],
                         ),
                       ),
+
+                    // Status Pembayaran (Lunas vs Hutang/Bon Toko) untuk Kas Keluar
+                    if (_showPaymentStatusToggle) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 18),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.payment_rounded, size: 16, color: AppTheme.primary),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Status Pembayaran Belanja:',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.textMain,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => setState(() => _paymentStatus = 'lunas'),
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: _paymentStatus == 'lunas' ? Colors.white : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: _paymentStatus == 'lunas' ? const Color(0xFF10B981) : Colors.transparent,
+                                          width: 1.5,
+                                        ),
+                                        boxShadow: _paymentStatus == 'lunas' ? AppTheme.cardShadow : null,
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.check_circle_rounded,
+                                            size: 16,
+                                            color: _paymentStatus == 'lunas' ? const Color(0xFF10B981) : AppTheme.textMuted,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Lunas (Kas Keluar)',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 12,
+                                              fontWeight: _paymentStatus == 'lunas' ? FontWeight.w700 : FontWeight.w500,
+                                              color: _paymentStatus == 'lunas' ? const Color(0xFF10B981) : AppTheme.textMuted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => setState(() => _paymentStatus = 'hutang'),
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: _paymentStatus == 'hutang' ? Colors.white : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: _paymentStatus == 'hutang' ? const Color(0xFFEF4444) : Colors.transparent,
+                                          width: 1.5,
+                                        ),
+                                        boxShadow: _paymentStatus == 'hutang' ? AppTheme.cardShadow : null,
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.receipt_long_rounded,
+                                            size: 16,
+                                            color: _paymentStatus == 'hutang' ? const Color(0xFFEF4444) : AppTheme.textMuted,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Hutang / Bon Toko',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 12,
+                                              fontWeight: _paymentStatus == 'hutang' ? FontWeight.w700 : FontWeight.w500,
+                                              color: _paymentStatus == 'hutang' ? const Color(0xFFEF4444) : AppTheme.textMuted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (_paymentStatus == 'hutang') ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                'Catatan: Otomatis masuk ke Buku Hutang & Neraca Pos tanpa mengurangi saldo kas tunai.',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11,
+                                  color: const Color(0xFFEF4444),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
 
                     // SECTION FORM BELANJA MATERIAL (HANYA MUNCUL JIKA KATEGORI MATERIAL DIPILIH)
                     if (_isMaterialPurchase) ...[

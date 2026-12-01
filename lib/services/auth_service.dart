@@ -9,7 +9,7 @@ class AuthService extends ChangeNotifier {
   static const String _baseUrlKey = 'api_base_url';
 
   // Production server url
-  static const String defaultBaseUrl = 'https://donasi.annuqayahlatee.id/backend_donasi';
+  static const String defaultBaseUrl = 'https://backend-donasi.annuqayahlatee.id';
 
   String _baseUrl = defaultBaseUrl;
   String? _token;
@@ -31,13 +31,14 @@ class AuthService extends ChangeNotifier {
     final savedUrl = prefs.getString(_baseUrlKey);
 
     // Validasi URL tersimpan: jika kosong, bukan http/https, memiliki suffix /api atau /health,
-    // atau masih menggunakan localhost/10.0.2.2 lama, reset ke defaultBaseUrl yang baru.
+    // masih menggunakan localhost/10.0.2.2 lama, atau URL lama backend_donasi, reset ke defaultBaseUrl yang baru.
     if (savedUrl != null &&
         savedUrl.startsWith('http') &&
         !savedUrl.endsWith('/api') &&
         !savedUrl.endsWith('/health') &&
         !savedUrl.contains('localhost') &&
-        !savedUrl.contains('10.0.2.2')) {
+        !savedUrl.contains('10.0.2.2') &&
+        !savedUrl.contains('backend_donasi')) {
       _baseUrl = savedUrl.trim().replaceAll(RegExp(r'/+$'), '');
     } else {
       _baseUrl = defaultBaseUrl;

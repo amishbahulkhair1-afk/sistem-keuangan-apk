@@ -91,7 +91,7 @@ class _LoginScreenState extends State<LoginScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Gunakan https://donasi.annuqayahlatee.id/backend_donasi untuk server produksi, atau http://10.0.2.2:8000 untuk Android Emulator lokal.',
+              'Gunakan https://backend-donasi.annuqayahlatee.id untuk server produksi, atau http://10.0.2.2:8000 untuk Android Emulator lokal.',
               style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.textMuted, height: 1.4),
             ),
             const SizedBox(height: 16),
