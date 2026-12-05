@@ -12,6 +12,9 @@ class TransactionsScreen extends StatefulWidget {
   final List<CategoryModel> categories;
   final int? selectedCategoryId;
   final VoidCallback onRefreshNeeded;
+  final bool canAdd;
+  final bool canDelete;
+  final bool canDeletePusat;
 
   const TransactionsScreen({
     super.key,
@@ -19,6 +22,9 @@ class TransactionsScreen extends StatefulWidget {
     required this.categories,
     this.selectedCategoryId,
     required this.onRefreshNeeded,
+    this.canAdd = true,
+    this.canDelete = true,
+    this.canDeletePusat = false,
   });
 
   @override
@@ -194,50 +200,72 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 ),
               ],
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        side: BorderSide(color: AppTheme.expense.withValues(alpha: 0.3)),
-                        foregroundColor: AppTheme.expense,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: tx.isPos ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      tx.isPos ? 'Sumber: Kas Internal Pos' : 'Sumber: Kas Pusat / Bank Utama',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: tx.isPos ? const Color(0xFF0369A1) : const Color(0xFF475569),
                       ),
-                      onPressed: () async {
-                        final confirm = await showDialog<bool>(
-                          context: context,
-                          builder: (c) => AlertDialog(
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                            title: const Text('Hapus Transaksi?'),
-                            content: const Text('Apakah Anda yakin ingin membatalkan dan menghapus transaksi ini?'),
-                            actions: [
-                              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.expense, foregroundColor: Colors.white),
-                                onPressed: () => Navigator.pop(c, true),
-                                child: const Text('Hapus'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirm == true) {
-                          Navigator.pop(ctx);
-                          if (tx.isPos) {
-                            await widget.apiService.deletePosTransaction(tx.id);
-                          } else {
-                            await widget.apiService.deleteTransaction(tx.id);
-                          }
-                          _fetchTransactions();
-                          widget.onRefreshNeeded();
-                        }
-                      },
-                      child: const Text('Hapus Transaksi'),
                     ),
                   ),
                 ],
               ),
+              if (widget.canDelete && (tx.isPos || widget.canDeletePusat)) ...[
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          side: BorderSide(color: AppTheme.expense.withValues(alpha: 0.3)),
+                          foregroundColor: AppTheme.expense,
+                        ),
+                        onPressed: () async {
+                          final confirm = await showDialog<bool>(
+                            context: context,
+                            builder: (c) => AlertDialog(
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                              title: const Text('Hapus Transaksi?'),
+                              content: const Text('Apakah Anda yakin ingin membatalkan dan menghapus transaksi ini?'),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(backgroundColor: AppTheme.expense, foregroundColor: Colors.white),
+                                  onPressed: () => Navigator.pop(c, true),
+                                  child: const Text('Hapus'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirm == true) {
+                            Navigator.pop(ctx);
+                            if (tx.isPos) {
+                              await widget.apiService.deletePosTransaction(tx.id);
+                            } else {
+                              await widget.apiService.deleteTransaction(tx.id);
+                            }
+                            _fetchTransactions();
+                            widget.onRefreshNeeded();
+                          }
+                        },
+                        child: const Text('Hapus Transaksi'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
             ],
           ),
@@ -439,72 +467,73 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           ),
 
           // Action Buttons: Catat Masuk & Catat Keluar
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => _openFormTransaction('income'),
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: AppTheme.incomeBg,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppTheme.income.withValues(alpha: 0.2)),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.arrow_downward_rounded, color: AppTheme.income, size: 18),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Catat Kas Masuk',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: AppTheme.income,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
+          if (widget.canAdd)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _openFormTransaction('income'),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: AppTheme.incomeBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppTheme.income.withValues(alpha: 0.2)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.arrow_downward_rounded, color: AppTheme.income, size: 18),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Catat Kas Masuk',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: AppTheme.income,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: InkWell(
-                    onTap: () => _openFormTransaction('expense'),
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: AppTheme.expenseBg,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppTheme.expense.withValues(alpha: 0.2)),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.arrow_upward_rounded, color: AppTheme.expense, size: 18),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Catat Kas Keluar',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: AppTheme.expense,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _openFormTransaction('expense'),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: AppTheme.expenseBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppTheme.expense.withValues(alpha: 0.2)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.arrow_upward_rounded, color: AppTheme.expense, size: 18),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Catat Kas Keluar',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: AppTheme.expense,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
 
           // Filter Chips Container
           Container(
@@ -593,6 +622,25 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                           const SizedBox(height: 3),
                                           Row(
                                             children: [
+                                              if (!tx.isPos) ...[
+                                                Container(
+                                                  margin: const EdgeInsets.only(right: 6),
+                                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFFF1F5F9),
+                                                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                  ),
+                                                  child: Text(
+                                                    'PUSAT',
+                                                    style: GoogleFonts.plusJakartaSans(
+                                                      fontSize: 9,
+                                                      fontWeight: FontWeight.w800,
+                                                      color: const Color(0xFF475569),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
                                               if (tx.isHutang) ...[
                                                 Container(
                                                   margin: const EdgeInsets.only(right: 6),

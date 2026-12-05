@@ -10,12 +10,18 @@ class DebtScreen extends StatefulWidget {
   final ApiService apiService;
   final List<CategoryModel> categories;
   final int? selectedCategoryId;
+  final VoidCallback? onRefreshNeeded;
+  final bool canAdd;
+  final bool canDelete;
 
   const DebtScreen({
     super.key,
     required this.apiService,
     required this.categories,
     this.selectedCategoryId,
+    this.onRefreshNeeded,
+    this.canAdd = true,
+    this.canDelete = true,
   });
 
   @override
@@ -225,6 +231,7 @@ class _DebtScreenState extends State<DebtScreen> with SingleTickerProviderStateM
 
                               if (success) {
                                 _loadData();
+                                widget.onRefreshNeeded?.call();
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     behavior: SnackBarBehavior.floating,
@@ -351,54 +358,57 @@ class _DebtScreenState extends State<DebtScreen> with SingleTickerProviderStateM
                 ),
               ],
 
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        side: BorderSide(color: AppTheme.expense.withValues(alpha: 0.3)),
-                        foregroundColor: AppTheme.expense,
-                      ),
-                      onPressed: () async {
-                        final confirm = await showDialog<bool>(
-                          context: context,
-                          builder: (c) => AlertDialog(
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                            title: const Text('Hapus Transaksi Hutang?'),
-                            content: const Text('Apakah Anda yakin ingin membatalkan transaksi hutang/piutang ini? Transaksi kas pos terkait juga akan disinkronkan.'),
-                            actions: [
-                              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.expense, foregroundColor: Colors.white),
-                                onPressed: () => Navigator.pop(c, true),
-                                child: const Text('Hapus'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirm == true) {
-                          Navigator.pop(ctx);
-                          final ok = await widget.apiService.deleteDebt(tx.id);
-                          if (ok) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Catatan hutang berhasil dihapus')),
-                            );
-                            _loadData();
-                          } else {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Gagal menghapus transaksi hutang')),
-                            );
+              if (widget.canDelete) ...[
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          side: BorderSide(color: AppTheme.expense.withValues(alpha: 0.3)),
+                          foregroundColor: AppTheme.expense,
+                        ),
+                        onPressed: () async {
+                          final confirm = await showDialog<bool>(
+                            context: context,
+                            builder: (c) => AlertDialog(
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                              title: const Text('Hapus Transaksi Hutang?'),
+                              content: const Text('Apakah Anda yakin ingin membatalkan transaksi hutang/piutang ini? Transaksi kas pos terkait juga akan disinkronkan.'),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(backgroundColor: AppTheme.expense, foregroundColor: Colors.white),
+                                  onPressed: () => Navigator.pop(c, true),
+                                  child: const Text('Hapus'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirm == true) {
+                            Navigator.pop(ctx);
+                            final ok = await widget.apiService.deleteDebt(tx.id);
+                            if (ok) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Catatan hutang berhasil dihapus')),
+                              );
+                              _loadData();
+                              widget.onRefreshNeeded?.call();
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Gagal menghapus transaksi hutang')),
+                              );
+                            }
                           }
-                        }
-                      },
-                      child: const Text('Hapus Transaksi Hutang'),
+                        },
+                        child: const Text('Hapus Transaksi Hutang'),
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
             ],
           ),
@@ -510,19 +520,21 @@ class _DebtScreenState extends State<DebtScreen> with SingleTickerProviderStateM
           ),
         ],
       ),
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 84),
-        child: FloatingActionButton.extended(
-          heroTag: null,
-          backgroundColor: AppTheme.primary,
-          foregroundColor: Colors.white,
-          elevation: 4,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          icon: const Icon(Icons.add_rounded, size: 20),
-          label: Text('Catat Transaksi', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 13)),
-          onPressed: () => _showAddDebtDialog(),
-        ),
-      ),
+      floatingActionButton: widget.canAdd
+          ? Padding(
+              padding: const EdgeInsets.only(bottom: 84),
+              child: FloatingActionButton.extended(
+                heroTag: null,
+                backgroundColor: AppTheme.primary,
+                foregroundColor: Colors.white,
+                elevation: 4,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: Text('Catat Transaksi', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 13)),
+                onPressed: () => _showAddDebtDialog(),
+              ),
+            )
+          : null,
       body: Column(
         children: [
           // Pos Header Banner
@@ -897,40 +909,42 @@ class _DebtScreenState extends State<DebtScreen> with SingleTickerProviderStateM
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const SizedBox(width: 8),
-              InkWell(
-                onTap: onAction,
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: isHutang ? AppTheme.expenseBg : AppTheme.incomeBg,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isHutang ? AppTheme.expense.withValues(alpha: 0.2) : AppTheme.income.withValues(alpha: 0.2),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        isHutang ? Icons.payment_rounded : Icons.move_to_inbox_rounded,
-                        size: 13,
-                        color: isHutang ? AppTheme.expense : AppTheme.income,
+              if (widget.canAdd) ...[
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: onAction,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: isHutang ? AppTheme.expenseBg : AppTheme.incomeBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isHutang ? AppTheme.expense.withValues(alpha: 0.2) : AppTheme.income.withValues(alpha: 0.2),
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        isHutang ? 'Bayar / Lunasi' : 'Terima Bayar',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isHutang ? Icons.payment_rounded : Icons.move_to_inbox_rounded,
+                          size: 13,
                           color: isHutang ? AppTheme.expense : AppTheme.income,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        Text(
+                          isHutang ? 'Bayar / Lunasi' : 'Terima Bayar',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: isHutang ? AppTheme.expense : AppTheme.income,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ],

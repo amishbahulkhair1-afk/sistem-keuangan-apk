@@ -66,4 +66,9 @@ class UserModel {
   bool get isAdmin => role == 'admin_keuangan' || role == 'admin';
   bool get isPimpinan => role == 'pimpinan';
   bool get isPetugasLapangan => role == 'petugas_lapangan' || role == 'petugas';
+
+  bool get isReadOnly => accessLevel == 'read_only';
+  bool get canAdd => accessLevel != 'read_only';
+  bool get canEdit => accessLevel == 'full' || accessLevel == 'view_edit';
+  bool get canDelete => accessLevel == 'full';
 }

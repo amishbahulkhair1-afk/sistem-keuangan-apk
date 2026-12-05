@@ -8,10 +8,24 @@ class AuthService extends ChangeNotifier {
   static const String _userKey = 'auth_user';
   static const String _baseUrlKey = 'api_base_url';
 
-  // Production server url
+  // Production server url (dapat dioverride dengan --dart-define=API_BASE_URL=...)
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const String defaultBaseUrl = 'https://backend-donasi.annuqayahlatee.id';
 
-  String _baseUrl = defaultBaseUrl;
+  static String get resolvedDefaultBaseUrl {
+    if (_envBaseUrl.isNotEmpty) {
+      return _envBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    }
+    if (kIsWeb) {
+      final host = Uri.base.host;
+      if (host == 'localhost' || host == '127.0.0.1') {
+        return 'http://$host:8000';
+      }
+    }
+    return defaultBaseUrl;
+  }
+
+  String _baseUrl = resolvedDefaultBaseUrl;
   String? _token;
   UserModel? _currentUser;
   bool _isLoading = true;
@@ -30,19 +44,21 @@ class AuthService extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final savedUrl = prefs.getString(_baseUrlKey);
 
-    // Validasi URL tersimpan: jika kosong, bukan http/https, memiliki suffix /api atau /health,
-    // masih menggunakan localhost/10.0.2.2 lama, atau URL lama backend_donasi, reset ke defaultBaseUrl yang baru.
+    // Validasi URL tersimpan: pertahankan URL custom (termasuk localhost / 10.0.2.2 untuk testing lokal)
+    // selama formatnya http/https yang valid dan bukan URL lama backend_donasi.
     if (savedUrl != null &&
         savedUrl.startsWith('http') &&
-        !savedUrl.endsWith('/api') &&
-        !savedUrl.endsWith('/health') &&
-        !savedUrl.contains('localhost') &&
-        !savedUrl.contains('10.0.2.2') &&
         !savedUrl.contains('backend_donasi')) {
-      _baseUrl = savedUrl.trim().replaceAll(RegExp(r'/+$'), '');
+      var normalized = savedUrl.trim().replaceAll(RegExp(r'/+$'), '');
+      if (normalized.endsWith('/api')) {
+        normalized = normalized.substring(0, normalized.length - 4);
+      } else if (normalized.endsWith('/health')) {
+        normalized = normalized.substring(0, normalized.length - 7);
+      }
+      _baseUrl = normalized.replaceAll(RegExp(r'/+$'), '');
     } else {
-      _baseUrl = defaultBaseUrl;
-      await prefs.setString(_baseUrlKey, defaultBaseUrl);
+      _baseUrl = resolvedDefaultBaseUrl;
+      await prefs.setString(_baseUrlKey, _baseUrl);
     }
 
     _token = prefs.getString(_tokenKey);
@@ -67,9 +83,20 @@ class AuthService extends ChangeNotifier {
     } else if (cleaned.endsWith('/health')) {
       cleaned = cleaned.substring(0, cleaned.length - 7);
     }
-    _baseUrl = cleaned.replaceAll(RegExp(r'/+$'), '');
+    cleaned = cleaned.replaceAll(RegExp(r'/+$'), '');
+    final changed = cleaned != _baseUrl;
+    _baseUrl = cleaned;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_baseUrlKey, _baseUrl);
+
+    // Jika server backend diganti (mis. dari produksi ke lokal atau sebaliknya),
+    // bersihkan token lama agar pengguna login ulang ke server tujuan dengan token yang valid.
+    if (changed && _token != null) {
+      _token = null;
+      _currentUser = null;
+      await prefs.remove(_tokenKey);
+      await prefs.remove(_userKey);
+    }
     notifyListeners();
   }
 

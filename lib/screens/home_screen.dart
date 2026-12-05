@@ -33,6 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, dynamic> _stats = {};
   List<TransactionModel> _recentTxs = [];
   Map<String, dynamic>? _neracaData;
+  String? _neracaError;
   bool _isLoading = true;
   bool _hideBalance = false;
 
@@ -78,11 +79,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final List<TransactionModel> allRecent = [...posTxs, ...txs];
     allRecent.sort((a, b) => b.tanggal.compareTo(a.tanggal));
 
-    if (!mounted) return;
+    if (!mounted || _selectedCategory?.id != catId) return;
     setState(() {
       _stats = posData['summary'] ?? {};
       _recentTxs = allRecent.take(10).toList();
       _neracaData = neraca;
+      _neracaError = neraca == null ? widget.apiService.lastNeracaError : null;
       _isLoading = false;
     });
   }
@@ -197,6 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalIn = (_stats['total_income'] ?? 0.0).toDouble();
     final totalOut = (_stats['total_expense'] ?? 0.0).toDouble();
     final user = widget.authService.currentUser;
+    final canAdd = user?.canAdd ?? true;
 
     return RefreshIndicator(
       color: AppTheme.primary,
@@ -494,22 +497,41 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _buildActionButton(
-                          icon: Icons.arrow_upward_rounded,
-                          label: 'Kas Keluar',
-                          sublabel: 'Belanja',
-                          color: AppTheme.expense,
-                          bgColor: AppTheme.expenseBg,
-                          onTap: () => _openFormTransaction('expense'),
-                        ),
-                        _buildActionButton(
-                          icon: Icons.arrow_downward_rounded,
-                          label: 'Kas Masuk',
-                          sublabel: 'Donasi',
-                          color: AppTheme.income,
-                          bgColor: AppTheme.incomeBg,
-                          onTap: () => _openFormTransaction('income'),
-                        ),
+                        if (canAdd) ...[
+                          _buildActionButton(
+                            icon: Icons.arrow_upward_rounded,
+                            label: 'Kas Keluar',
+                            sublabel: 'Belanja',
+                            color: AppTheme.expense,
+                            bgColor: AppTheme.expenseBg,
+                            onTap: () => _openFormTransaction('expense'),
+                          ),
+                          _buildActionButton(
+                            icon: Icons.arrow_downward_rounded,
+                            label: 'Kas Masuk',
+                            sublabel: 'Donasi',
+                            color: AppTheme.income,
+                            bgColor: AppTheme.incomeBg,
+                            onTap: () => _openFormTransaction('income'),
+                          ),
+                        ] else ...[
+                          _buildActionButton(
+                            icon: Icons.receipt_long_rounded,
+                            label: 'Mutasi',
+                            sublabel: 'Jurnal Kas',
+                            color: AppTheme.info,
+                            bgColor: AppTheme.infoBg,
+                            onTap: () => setState(() => _currentTabIndex = 1),
+                          ),
+                          _buildActionButton(
+                            icon: Icons.account_balance_rounded,
+                            label: 'Neraca',
+                            sublabel: 'Rincian Pos',
+                            color: AppTheme.income,
+                            bgColor: AppTheme.incomeBg,
+                            onTap: _showNeracaDetailSheet,
+                          ),
+                        ],
                         _buildActionButton(
                           icon: Icons.inventory_2_rounded,
                           label: 'Material',
@@ -1002,6 +1024,30 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 const SizedBox(height: 12),
 
+                if (_neracaData == null && _neracaError != null) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.expenseBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.expense.withValues(alpha: 0.25)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.error_outline_rounded, size: 15, color: AppTheme.expense),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Gagal memuat neraca (${_neracaError!}). Pastikan server lokal aktif & URL benar.',
+                            style: GoogleFonts.plusJakartaSans(fontSize: 10.5, color: AppTheme.expense, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
                 // Footer CTA Row
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1046,6 +1092,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final aktiva = _neracaData?['aktiva'] as Map<String, dynamic>?;
     final passiva = _neracaData?['passiva'] as Map<String, dynamic>?;
     final reconciliation = _neracaData?['reconciliation'] as Map<String, dynamic>?;
+    final donasiSummary = _neracaData?['donasi_barang_summary'] as Map<String, dynamic>?;
 
     final posName = pos?['name'] ?? _selectedCategory?.name ?? 'Pos Lapangan';
     final posCode = pos?['code'] ?? _selectedCategory?.code ?? '-';
@@ -1061,7 +1108,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final totalAktiva = (aktiva?['total_aktiva'] ?? 0.0).toDouble();
     final totalPassiva = (passiva?['total_passiva'] ?? 0.0).toDouble();
+    final subtotalDanaTunai = (passiva?['subtotal_dana_tunai'] ?? 0.0).toDouble();
+    final subtotalDonasiBarang = (passiva?['subtotal_donasi_barang'] ?? 0.0).toDouble();
     final isBalanced = reconciliation?['is_balanced'] == true;
+    final canAdd = widget.authService.currentUser?.canAdd ?? true;
+    bool isApplyingTemplate = false;
 
     showModalBottomSheet(
       context: context,
@@ -1200,6 +1251,84 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   const Divider(color: Color(0xFFF1F5F9), height: 16),
 
+                  if (donasiSummary != null && ((donasiSummary['total_items'] ?? 0) as num) > 0)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFECFDF5),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFA7F3D0)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.card_giftcard_rounded, size: 15, color: Color(0xFF047857)),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Donatur Barang: ${donasiSummary['total_items']} item (${donasiSummary['total_donors']} donatur)',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: const Color(0xFF065F46),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Total: ${Formatters.formatCurrency((donasiSummary['total_value'] ?? 0).toDouble())} • Sisa: ${Formatters.formatCurrency((donasiSummary['sisa_value'] ?? 0).toDouble())} • Terpakai: ${Formatters.formatCurrency((donasiSummary['terpakai_value'] ?? 0).toDouble())}',
+                              style: GoogleFonts.plusJakartaSans(fontSize: 10.5, color: const Color(0xFF047857), fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                  if (canAdd && _selectedCategory != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                      child: StatefulBuilder(
+                        builder: (context, setModalState) => Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              side: const BorderSide(color: Color(0xFFBAE6FD)),
+                              foregroundColor: const Color(0xFF0369A1),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            icon: const Icon(Icons.playlist_add_check_rounded, size: 16),
+                            label: Text(
+                              isApplyingTemplate ? 'Memuat Template...' : 'Muat Template Standar Pos',
+                              style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.w700),
+                            ),
+                            onPressed: isApplyingTemplate
+                                ? null
+                                : () async {
+                                    setModalState(() => isApplyingTemplate = true);
+                                    final res = await widget.apiService.applyNeracaPosTemplate(_selectedCategory!.id);
+                                    if (!mounted) return;
+                                    setModalState(() => isApplyingTemplate = false);
+                                    if (res != null) {
+                                      Navigator.pop(ctx);
+                                      await _loadDashboardData();
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(this.context).showSnackBar(
+                                        SnackBar(content: Text(res['message']?.toString() ?? 'Template neraca pos berhasil dimuat')),
+                                      );
+                                    }
+                                  },
+                          ),
+                        ),
+                      ),
+                    ),
+
                   // Scrollable Content
                   Expanded(
                     child: SingleChildScrollView(
@@ -1222,8 +1351,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             ...hartaLancar.map((item) {
                               final code = item['code'] ?? '-';
                               final name = item['name'] ?? '-';
+                              final meta = item['meta_info']?.toString();
                               final amount = (item['amount'] ?? item['saldo'] ?? 0.0).toDouble();
-                              return _buildNeracaRow('[$code] $name', Formatters.formatCurrency(amount));
+                              final label = meta != null && meta.isNotEmpty ? '[$code] $name ($meta)' : '[$code] $name';
+                              return _buildNeracaRow(label, Formatters.formatCurrency(amount));
                             }),
 
                           // Sub B: Realisasi Biaya
@@ -1274,9 +1405,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             ...sumberDana.map((item) {
                               final code = item['code'] ?? '-';
                               final name = item['name'] ?? '-';
+                              final meta = item['meta_info']?.toString();
                               final amount = (item['amount'] ?? 0.0).toDouble();
-                              return _buildNeracaRow('[$code] $name', Formatters.formatCurrency(amount));
+                              final label = meta != null && meta.isNotEmpty ? '[$code] $name ($meta)' : '[$code] $name';
+                              return _buildNeracaRow(label, Formatters.formatCurrency(amount));
                             }),
+
+                          const SizedBox(height: 6),
+                          _buildNeracaRow('Subtotal Dana Tunai', Formatters.formatCurrency(subtotalDanaTunai)),
+                          _buildNeracaRow('Subtotal Donatur Barang (Non-Kas)', Formatters.formatCurrency(subtotalDonasiBarang)),
 
                           _buildNeracaTotalRow('TOTAL PASSIVA POS', Formatters.formatCurrency(totalPassiva), AppTheme.info),
 
@@ -1499,8 +1636,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildCenterDockButton() {
+    final user = widget.authService.currentUser;
+    final canAdd = user?.canAdd ?? true;
     return GestureDetector(
-      onTap: () => _openFormTransaction('income'),
+      onTap: canAdd ? () => _openFormTransaction('income') : _showNeracaDetailSheet,
       child: Container(
         transform: Matrix4.translationValues(0, -14, 0),
         width: 52,
@@ -1520,10 +1659,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-        child: const Icon(
-          Icons.add_rounded,
+        child: Icon(
+          canAdd ? Icons.add_rounded : Icons.account_balance_rounded,
           color: Colors.white,
-          size: 30,
+          size: canAdd ? 30 : 24,
         ),
       ),
     );
@@ -1599,16 +1738,26 @@ class _HomeScreenState extends State<HomeScreen> {
                         categories: _categories,
                         selectedCategoryId: _selectedCategory?.id,
                         onRefreshNeeded: _loadDashboardData,
+                        canAdd: widget.authService.currentUser?.canAdd ?? true,
+                        canDelete: widget.authService.currentUser?.canDelete ?? true,
+                        canDeletePusat: widget.authService.currentUser?.isAdmin ?? false,
                       ),
                       MaterialScreen(
                         apiService: widget.apiService,
                         categories: _categories,
                         selectedCategoryId: _selectedCategory?.id,
+                        onRefreshNeeded: _loadDashboardData,
+                        canAdd: widget.authService.currentUser?.canAdd ?? true,
+                        canEdit: widget.authService.currentUser?.canEdit ?? true,
+                        canDelete: widget.authService.currentUser?.canDelete ?? true,
                       ),
                       DebtScreen(
                         apiService: widget.apiService,
                         categories: _categories,
                         selectedCategoryId: _selectedCategory?.id,
+                        onRefreshNeeded: _loadDashboardData,
+                        canAdd: widget.authService.currentUser?.canAdd ?? true,
+                        canDelete: widget.authService.currentUser?.canDelete ?? true,
                       ),
                       ProfileScreen(
                         authService: widget.authService,

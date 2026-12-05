@@ -8,6 +8,7 @@ import '../models/transaction_model.dart';
 import '../models/material_model.dart';
 import '../models/debt_model.dart';
 import '../models/donor_model.dart';
+import '../models/donation_item_model.dart';
 import 'auth_service.dart';
 
 class ApiService {
@@ -16,6 +17,12 @@ class ApiService {
   ApiService(this.authService);
 
   String get _baseUrl => authService.baseUrl;
+
+  void _handleUnauthorizedIfNeeded(http.Response response) {
+    if (response.statusCode == 401 && authService.isAuthenticated) {
+      authService.logout();
+    }
+  }
 
   Map<String, String> get _headers {
     final map = {
@@ -113,6 +120,7 @@ class ApiService {
   Future<List<CategoryModel>> getCategories() async {
     final uri = Uri.parse('$_baseUrl/api/categories');
     final response = await http.get(uri, headers: _headers);
+    _handleUnauthorizedIfNeeded(response);
     if (response.statusCode == 200) {
       final List list = jsonDecode(response.body);
       return list.map((e) => CategoryModel.fromJson(e)).toList();
@@ -233,6 +241,7 @@ class ApiService {
     double? materialQuantity,
     double? materialPrice,
     String? materialUnit,
+    bool syncMaterial = true,
   }) async {
     final uri = Uri.parse('$_baseUrl/api/pos-transactions');
     final request = http.MultipartRequest('POST', uri);
@@ -248,6 +257,7 @@ class ApiService {
     request.fields['category_tx_type'] = categoryTxType ?? 'operasional_lapangan';
     request.fields['payment_status'] = paymentStatus;
     request.fields['amount'] = amount.toString();
+    request.fields['sync_material'] = syncMaterial ? '1' : '0';
     if (recipientOrSender != null) request.fields['recipient_or_sender'] = recipientOrSender;
     if (description != null) request.fields['description'] = description;
     if (materialId != null) request.fields['material_id'] = materialId.toString();
@@ -300,6 +310,7 @@ class ApiService {
     required int categoryId,
     required String type, // 'masuk' / 'keluar'
     required double quantity,
+    String? transactionDate,
     double? unitPrice,
     String? supplierOrSource,
     String? usageFor,
@@ -317,6 +328,7 @@ class ApiService {
     request.fields['category_id'] = categoryId.toString();
     request.fields['type'] = type;
     request.fields['quantity'] = quantity.toString();
+    if (transactionDate != null) request.fields['transaction_date'] = transactionDate;
     if (unitPrice != null) request.fields['unit_price'] = unitPrice.toString();
     if (supplierOrSource != null) request.fields['supplier_or_source'] = supplierOrSource;
     if (usageFor != null) request.fields['usage_for'] = usageFor;
@@ -327,6 +339,99 @@ class ApiService {
 
     final streamedResponse = await request.send();
     return streamedResponse.statusCode == 200 || streamedResponse.statusCode == 201;
+  }
+
+  // --- DONASI BARANG / NATURA POS ---
+  Future<List<DonationItemModel>> getDonationItems({int? categoryId}) async {
+    final query = (categoryId != null && categoryId > 0) ? '?category_id=$categoryId' : '';
+    final uri = Uri.parse('$_baseUrl/api/donation-items$query');
+    final response = await http.get(uri, headers: _headers);
+    if (response.statusCode == 200) {
+      final List list = jsonDecode(response.body);
+      return list.map((e) => DonationItemModel.fromJson(e as Map<String, dynamic>)).toList();
+    }
+    return [];
+  }
+
+  Future<bool> createDonationItem({
+    required String tanggal,
+    required String namaDonatur,
+    required String kategoriBarang,
+    required String namaBarang,
+    String? merekBarang,
+    required double jumlah,
+    required String satuan,
+    double estimasiNilai = 0,
+    String? keterangan,
+    int? categoryId,
+    int? materialId,
+    bool syncMaterial = true,
+    String? photoPath,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/api/donation-items');
+    final request = http.MultipartRequest('POST', uri);
+
+    request.headers.addAll({
+      'Accept': 'application/json',
+      if (authService.token != null) 'Authorization': 'Bearer ${authService.token}',
+    });
+
+    request.fields['tanggal'] = tanggal;
+    request.fields['nama_donatur'] = namaDonatur;
+    request.fields['kategori_barang'] = kategoriBarang;
+    request.fields['nama_barang'] = namaBarang;
+    if (merekBarang != null && merekBarang.isNotEmpty) request.fields['merek_barang'] = merekBarang;
+    request.fields['jumlah'] = jumlah.toString();
+    request.fields['satuan'] = satuan;
+    request.fields['estimasi_nilai'] = estimasiNilai.toString();
+    if (keterangan != null && keterangan.isNotEmpty) request.fields['keterangan'] = keterangan;
+    if (categoryId != null && categoryId > 0) request.fields['category_id'] = categoryId.toString();
+    if (materialId != null && materialId > 0) request.fields['material_id'] = materialId.toString();
+    request.fields['sync_material'] = syncMaterial ? '1' : '0';
+
+    if (photoPath != null && File(photoPath).existsSync()) {
+      request.files.add(await http.MultipartFile.fromPath('foto_barang', photoPath));
+    }
+
+    final streamedResponse = await request.send();
+    return streamedResponse.statusCode == 200 || streamedResponse.statusCode == 201;
+  }
+
+  Future<bool> updateDonationItem({
+    required int id,
+    required String tanggal,
+    required String namaDonatur,
+    required String kategoriBarang,
+    required String namaBarang,
+    required double jumlah,
+    required String satuan,
+    required double estimasiNilai,
+    String? keterangan,
+    int? categoryId,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/api/donation-items/$id');
+    final response = await http.put(
+      uri,
+      headers: _headers,
+      body: jsonEncode({
+        'tanggal': tanggal,
+        'nama_donatur': namaDonatur,
+        'kategori_barang': kategoriBarang,
+        'nama_barang': namaBarang,
+        'jumlah': jumlah,
+        'satuan': satuan,
+        'estimasi_nilai': estimasiNilai,
+        'keterangan': keterangan ?? '',
+        'category_id': categoryId,
+      }),
+    );
+    return response.statusCode == 200;
+  }
+
+  Future<bool> deleteDonationItem(int id) async {
+    final uri = Uri.parse('$_baseUrl/api/donation-items/$id');
+    final response = await http.delete(uri, headers: _headers);
+    return response.statusCode == 200;
   }
 
   Future<bool> deleteMaterialTransaction(int id) async {
@@ -425,10 +530,29 @@ class ApiService {
   }
 
   // --- REPORTS & NERACA ---
+  String? _lastNeracaError;
+  String? get lastNeracaError => _lastNeracaError;
+
   Future<Map<String, dynamic>?> getPosBalanceSheet(int categoryId) async {
+    _lastNeracaError = null;
     final uri = Uri.parse('$_baseUrl/api/reports/neraca-pos/$categoryId');
     try {
       final response = await http.get(uri, headers: _headers);
+      _handleUnauthorizedIfNeeded(response);
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      _lastNeracaError = 'HTTP ${response.statusCode} dari $_baseUrl';
+    } catch (e) {
+      _lastNeracaError = 'Gagal terhubung ke $_baseUrl ($e)';
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> applyNeracaPosTemplate(int categoryId) async {
+    final uri = Uri.parse('$_baseUrl/api/reports/neraca-pos/$categoryId/apply-template');
+    try {
+      final response = await http.post(uri, headers: _headers);
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }

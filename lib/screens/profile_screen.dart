@@ -4,6 +4,7 @@ import '../models/category_model.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../utils/app_theme.dart';
+import '../widgets/server_settings_dialog.dart';
 import 'landing_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -19,76 +20,9 @@ class ProfileScreen extends StatelessWidget {
   });
 
   void _showServerSettingsDialog(BuildContext context) {
-    final controller = TextEditingController(text: authService.baseUrl);
-    showDialog(
+    showServerSettingsDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: AppTheme.primaryLight, borderRadius: BorderRadius.circular(10)),
-              child: const Icon(Icons.dns_rounded, color: AppTheme.primary, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'Ganti URL Server API',
-              style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.textMain),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Gunakan https://backend-donasi.annuqayahlatee.id untuk server produksi, http://10.0.2.2:8000 untuk Android Emulator, atau http://localhost:8000 untuk Web/Desktop.',
-              style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.textMuted, height: 1.4),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controller,
-              decoration: InputDecoration(
-                labelText: 'Base URL Backend',
-                prefixIcon: const Icon(Icons.link_rounded, color: AppTheme.primary),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Batal', style: GoogleFonts.plusJakartaSans(color: AppTheme.textMuted, fontWeight: FontWeight.w600)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primary,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () {
-              authService.setBaseUrl(controller.text);
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  content: Text('URL Server disimpan: ${controller.text}'),
-                ),
-              );
-            },
-            child: Text('Simpan URL', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
+      authService: authService,
     );
   }
 

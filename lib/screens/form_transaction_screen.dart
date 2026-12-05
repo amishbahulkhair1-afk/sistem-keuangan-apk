@@ -7,6 +7,7 @@ import '../models/material_model.dart';
 import '../services/api_service.dart';
 import '../utils/app_theme.dart';
 import '../utils/formatters.dart';
+import '../utils/pos_categories.dart';
 
 class FormTransactionScreen extends StatefulWidget {
   final ApiService apiService;
@@ -40,25 +41,34 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
   Map<String, dynamic>? _neracaData;
   bool _isLoadingNeraca = false;
 
-  bool get _showPaymentStatusToggle => _jenis == 'expense' && _categoryTxType != 'hutang_bayar';
+  bool get _showPaymentStatusToggle =>
+      _jenis == 'expense' &&
+      _categoryTxType != 'hutang_bayar' &&
+      _categoryTxType != 'piutang_pinjam';
 
-  bool get _isMaterialPurchase {
-    if (_jenis != 'expense') return false;
-    final val = _categoryTxType.toLowerCase();
-    return val == 'belanja_material' ||
-        val == 'm' ||
-        val.contains('material') ||
-        val.contains('barang') ||
-        val.contains('logistik');
-  }
+  bool get _isDonasiBarang =>
+      _jenis == 'income' && isDonasiBarangItem(_categoryTxType);
 
-  // --- Integrasi Belanja Material ---
+  bool get _isMaterialPurchase =>
+      _jenis == 'expense' && isMaterialExpenseItem(_categoryTxType);
+
+  bool get _needsItemFields => _isMaterialPurchase || _isDonasiBarang;
+
+  // --- Integrasi Belanja Material / Donasi Barang ---
   bool _isNewMaterial = false;
   int? _selectedMaterialId;
   String _selectedUnit = 'Sak';
+  String _barangKategori = 'Material Bangunan';
+  bool _syncMaterial = true;
   List<MaterialItemModel> _existingMaterials = [];
   bool _isLoadingMaterials = false;
   static const List<String> _quickUnits = ['Sak', 'Batang', 'm³', 'Truk', 'Kg', 'Lembar', 'Pcs', 'Lainnya'];
+  static const List<String> _barangKategoriOptions = [
+    'Material Bangunan',
+    'Sembako / Konsumsi',
+    'Peralatan / Inventaris',
+    'Lainnya',
+  ];
 
   final _materialNameController = TextEditingController();
   final _materialBrandController = TextEditingController();
@@ -106,7 +116,7 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
       _ensureValidCategorySelection();
     });
 
-    if (_isMaterialPurchase) {
+    if (_needsItemFields) {
       _loadMaterials(catId);
     }
   }
@@ -122,7 +132,7 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
 
   List<Map<String, dynamic>> _getAvailableCategories() {
     if (_jenis == 'income') {
-      return [
+      final list = <Map<String, dynamic>>[
         {
           'value': 'alokasi_pusat',
           'label': 'Alokasi Kas dari Donasi Pusat',
@@ -139,6 +149,51 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
           'color': const Color(0xFF00AA13),
           'desc': 'Infaq tunai / transfer langsung dari donatur ke pos lapangan',
         },
+      ];
+
+      final passivaSumber = (_neracaData?['passiva']?['sumber_dana'] as List?) ?? [];
+      bool addedDonasiBarang = false;
+      final seenValues = <String>{'alokasi_pusat', 'pendapatan_pos_langsung', 'hutang_pinjam', 'piutang_bayar'};
+
+      for (final item in passivaSumber) {
+        if (item is Map) {
+          final mapItem = Map<String, dynamic>.from(item);
+          final code = mapItem['code']?.toString() ?? '-';
+          final name = mapItem['name']?.toString() ?? '-';
+          if (code == 'D.PUSAT' || code == 'D.POS') continue;
+
+          final val = getNeracaItemOptionValue(mapItem);
+          if (val.isEmpty || seenValues.contains(val)) continue;
+          seenValues.add(val);
+
+          final isDonBrg = isDonasiBarangItem(mapItem);
+          if (isDonBrg) addedDonasiBarang = true;
+
+          list.add({
+            'value': val,
+            'label': code.isNotEmpty && code != '-' ? '[$code] $name' : name,
+            'badge': isDonBrg ? 'Non-Kas (Barang)' : 'Sumber Dana',
+            'icon': isDonBrg ? Icons.card_giftcard_rounded : Icons.savings_rounded,
+            'color': isDonBrg ? const Color(0xFF059669) : const Color(0xFF0284C7),
+            'desc': isDonBrg
+                ? 'Catat donasi barang/natura dari donatur (otomatis masuk stok logistik & Neraca Pos tanpa mengubah saldo kas)'
+                : 'Sumber dana pos yang terhubung ke Neraca Dinamis Pos',
+          });
+        }
+      }
+
+      if (!addedDonasiBarang) {
+        list.add({
+          'value': 'donasi_barang',
+          'label': '[D.BRG] Donasi Barang / Natura Pos',
+          'badge': 'Non-Kas (Barang)',
+          'icon': Icons.card_giftcard_rounded,
+          'color': const Color(0xFF059669),
+          'desc': 'Catat donasi barang/natura dari donatur (otomatis masuk stok logistik & Neraca Pos tanpa mengubah saldo kas)',
+        });
+      }
+
+      list.addAll([
         {
           'value': 'hutang_pinjam',
           'label': 'Pinjaman Baru (Hutang Pos)',
@@ -155,27 +210,29 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
           'color': const Color(0xFF10B981),
           'desc': 'Pihak luar mengembalikan dana talangan / piutang ke pos',
         },
-      ];
+      ]);
+
+      return list;
     } else {
       // Ambil pos biaya riil yang terkonfigurasi di Neraca Pos ini
       final neracaBiaya = (_neracaData?['aktiva']?['biaya_operasional'] as List?) ?? [];
       final List<Map<String, dynamic>> list = [];
+      final seenValues = <String>{'hutang_bayar', 'piutang_pinjam'};
 
       for (final item in neracaBiaya) {
         if (item is Map) {
-          final code = item['code']?.toString() ?? '-';
-          final name = item['name']?.toString() ?? 'Biaya Lapangan';
-          final val = (item['code'] != null && item['code'].toString().isNotEmpty)
-              ? item['code'].toString()
-              : name;
-          final isMat = code.toUpperCase() == 'M' ||
-              name.toLowerCase().contains('material') ||
-              name.toLowerCase().contains('barang') ||
-              name.toLowerCase().contains('logistik');
+          final mapItem = Map<String, dynamic>.from(item);
+          final code = mapItem['code']?.toString() ?? '-';
+          final name = mapItem['name']?.toString() ?? 'Biaya Lapangan';
+          final val = getNeracaItemOptionValue(mapItem);
+          if (val.isEmpty || seenValues.contains(val)) continue;
+          seenValues.add(val);
+
+          final isMat = isMaterialExpenseItem(val, name);
 
           list.add({
             'value': val,
-            'label': '[$code] $name',
+            'label': (code.isNotEmpty && code != '-') ? '[$code] $name' : name,
             'badge': 'Biaya Neraca',
             'icon': isMat ? Icons.inventory_2_rounded : Icons.account_balance_wallet_rounded,
             'color': isMat ? const Color(0xFF0081A7) : const Color(0xFF0284C7),
@@ -251,19 +308,30 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
   }
 
   void _recalculateMaterialTotal() {
-    if (!_isMaterialPurchase) return;
+    if (!_needsItemFields) return;
     final qty = double.tryParse(_materialQtyController.text.replaceAll(',', '.')) ?? 0.0;
     final price = double.tryParse(_materialPriceController.text.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0.0;
     if (qty > 0 && price > 0) {
       final total = qty * price;
-      _nominalController.text = total.toInt().toString();
+      _nominalController.text = total.round().toString();
+    }
+  }
+
+  void _recalculateUnitPriceFromTotal() {
+    if (!_needsItemFields) return;
+    final qty = double.tryParse(_materialQtyController.text.replaceAll(',', '.')) ?? 0.0;
+    final total = double.tryParse(_nominalController.text.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0.0;
+    if (qty > 0 && total > 0) {
+      _materialPriceController.text = (total / qty).round().toString();
+    } else if (_nominalController.text.trim().isEmpty || total <= 0) {
+      _materialPriceController.text = '';
     }
   }
 
   void _updateMaterialDesc() {
-    if (!_isMaterialPurchase) return;
+    if (!_needsItemFields) return;
     String name = '';
-    if (!_isNewMaterial && _selectedMaterialId != null) {
+    if (!_isNewMaterial && _selectedMaterialId != null && _existingMaterials.isNotEmpty) {
       final m = _existingMaterials.firstWhere((e) => e.id == _selectedMaterialId, orElse: () => _existingMaterials.first);
       name = m.name;
     } else {
@@ -273,7 +341,7 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
     }
     final qty = _materialQtyController.text.trim();
     final unit = _selectedUnit == 'Lainnya' ? _customUnitController.text.trim() : _selectedUnit;
-    if (name.isNotEmpty) {
+    if (name.isNotEmpty && !_isDonasiBarang) {
       final qtyStr = qty.isNotEmpty ? ' $qty $unit' : '';
       _keteranganController.text = 'Beli $name$qtyStr'.trim();
     }
@@ -297,7 +365,13 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
       return;
     }
 
-    if (_isMaterialPurchase) {
+    if (_needsItemFields) {
+      if (_isDonasiBarang && _namaPihakController.text.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Nama donatur wajib diisi untuk Donasi Barang')),
+        );
+        return;
+      }
       if (!_isNewMaterial && _selectedMaterialId == null && _existingMaterials.isNotEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Pilih material dari katalog pos')),
@@ -306,14 +380,14 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
       }
       if (_isNewMaterial && _materialNameController.text.trim().isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Nama material baru wajib diisi')),
+          SnackBar(content: Text(_isDonasiBarang ? 'Nama barang wajib diisi' : 'Nama material baru wajib diisi')),
         );
         return;
       }
       final q = double.tryParse(_materialQtyController.text.replaceAll(',', '.')) ?? 0.0;
       if (q <= 0) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Jumlah kuantitas material harus lebih dari 0')),
+          const SnackBar(content: Text('Jumlah kuantitas barang/material harus lebih dari 0')),
         );
         return;
       }
@@ -326,7 +400,40 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
 
     bool success = false;
 
-    if (_jenis == 'expense') {
+    if (_isDonasiBarang) {
+      final qty = double.tryParse(_materialQtyController.text.replaceAll(',', '.')) ?? 1.0;
+      final price = double.tryParse(_materialPriceController.text.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0.0;
+      final estTotal = nominal > 0 ? nominal : (qty * price);
+      final unit = _selectedUnit == 'Lainnya'
+          ? (_customUnitController.text.trim().isNotEmpty ? _customUnitController.text.trim() : 'Pcs')
+          : _selectedUnit;
+
+      String itemName = '';
+      if (!_isNewMaterial && _selectedMaterialId != null && _existingMaterials.isNotEmpty) {
+        final m = _existingMaterials.firstWhere((e) => e.id == _selectedMaterialId, orElse: () => _existingMaterials.first);
+        itemName = m.name;
+      } else {
+        itemName = _materialNameController.text.trim();
+      }
+
+      success = await widget.apiService.createDonationItem(
+        tanggal: dateStr,
+        namaDonatur: _namaPihakController.text.trim(),
+        kategoriBarang: _barangKategori,
+        namaBarang: itemName,
+        merekBarang: _isNewMaterial && _materialBrandController.text.trim().isNotEmpty
+            ? _materialBrandController.text.trim()
+            : null,
+        jumlah: qty,
+        satuan: unit,
+        estimasiNilai: estTotal,
+        keterangan: _keteranganController.text.trim().isNotEmpty ? _keteranganController.text.trim() : null,
+        categoryId: _selectedCategoryId,
+        materialId: (!_isNewMaterial) ? _selectedMaterialId : null,
+        syncMaterial: _syncMaterial,
+        photoPath: _pickedImagePath,
+      );
+    } else if (_jenis == 'expense') {
       final qty = double.tryParse(_materialQtyController.text.replaceAll(',', '.')) ?? 1.0;
       final price = double.tryParse(_materialPriceController.text.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0.0;
       final unit = _selectedUnit == 'Lainnya'
@@ -351,6 +458,7 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
         materialQuantity: _isMaterialPurchase ? qty : null,
         materialPrice: _isMaterialPurchase ? (price > 0 ? price : (nominal / (qty > 0 ? qty : 1.0))) : null,
         materialUnit: _isMaterialPurchase ? unit : null,
+        syncMaterial: _isMaterialPurchase,
       );
     } else {
       success = await widget.apiService.createPosTransaction(
@@ -371,7 +479,9 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
 
     if (success) {
       String msg;
-      if (_paymentStatus == 'hutang' && _showPaymentStatusToggle) {
+      if (_isDonasiBarang) {
+        msg = 'Donasi barang dicatat! Otomatis masuk ke Neraca Dinamis Pos & Katalog Material.';
+      } else if (_paymentStatus == 'hutang' && _showPaymentStatusToggle) {
         msg = 'Belanja bon/hutang dicatat! Otomatis masuk ke modul Hutang & Neraca Pos tanpa potong kas tunai.';
       } else if (_isMaterialPurchase) {
         msg = 'Belanja material dicatat! Kas pos berkurang & stok logistik otomatis bertambah di Neraca.';
@@ -411,6 +521,9 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
 
   String _getPihakLabel() {
     if (_jenis == 'income') {
+      if (_isDonasiBarang) {
+        return 'Nama Donatur (Wajib Diisi)';
+      }
       switch (_categoryTxType) {
         case 'alokasi_pusat':
           return 'Sumber Transfer / Rekening Pusat';
@@ -438,6 +551,9 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
 
   String _getPihakHint() {
     if (_jenis == 'income') {
+      if (_isDonasiBarang) {
+        return 'Misal: H. Ahmad / Sarifuddin';
+      }
       switch (_categoryTxType) {
         case 'alokasi_pusat':
           return 'Misal: Droping Kas Bendahara Pusat';
@@ -555,6 +671,9 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
                           setState(() {
                             _jenis = 'income';
                             _ensureValidCategorySelection();
+                            if (_needsItemFields && _selectedCategoryId != null && _existingMaterials.isEmpty) {
+                              _loadMaterials(_selectedCategoryId);
+                            }
                           });
                         },
                         borderRadius: BorderRadius.circular(14),
@@ -700,6 +819,8 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
                       onChanged: (val) {
                         setState(() {
                           _selectedCategoryId = val;
+                          _selectedMaterialId = null;
+                          _existingMaterials = [];
                           _loadNeracaAndMaterials(val);
                         });
                       },
@@ -762,7 +883,7 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
                           if (val != null) {
                             setState(() {
                               _categoryTxType = val;
-                              if (_isMaterialPurchase && _selectedCategoryId != null && _existingMaterials.isEmpty) {
+                              if (_needsItemFields && _selectedCategoryId != null && _existingMaterials.isEmpty) {
                                 _loadMaterials(_selectedCategoryId);
                               }
                             });
@@ -829,7 +950,7 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
                                     onTap: () => setState(() => _paymentStatus = 'lunas'),
                                     borderRadius: BorderRadius.circular(12),
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
                                       decoration: BoxDecoration(
                                         color: _paymentStatus == 'lunas' ? Colors.white : Colors.transparent,
                                         borderRadius: BorderRadius.circular(12),
@@ -844,16 +965,20 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
                                         children: [
                                           Icon(
                                             Icons.check_circle_rounded,
-                                            size: 16,
+                                            size: 15,
                                             color: _paymentStatus == 'lunas' ? const Color(0xFF10B981) : AppTheme.textMuted,
                                           ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            'Lunas (Kas Keluar)',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 12,
-                                              fontWeight: _paymentStatus == 'lunas' ? FontWeight.w700 : FontWeight.w500,
-                                              color: _paymentStatus == 'lunas' ? const Color(0xFF10B981) : AppTheme.textMuted,
+                                          const SizedBox(width: 5),
+                                          Flexible(
+                                            child: Text(
+                                              'Lunas (Kas Keluar)',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 11.5,
+                                                fontWeight: _paymentStatus == 'lunas' ? FontWeight.w700 : FontWeight.w500,
+                                                color: _paymentStatus == 'lunas' ? const Color(0xFF10B981) : AppTheme.textMuted,
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -867,7 +992,7 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
                                     onTap: () => setState(() => _paymentStatus = 'hutang'),
                                     borderRadius: BorderRadius.circular(12),
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
                                       decoration: BoxDecoration(
                                         color: _paymentStatus == 'hutang' ? Colors.white : Colors.transparent,
                                         borderRadius: BorderRadius.circular(12),
@@ -882,16 +1007,20 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
                                         children: [
                                           Icon(
                                             Icons.receipt_long_rounded,
-                                            size: 16,
+                                            size: 15,
                                             color: _paymentStatus == 'hutang' ? const Color(0xFFEF4444) : AppTheme.textMuted,
                                           ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            'Hutang / Bon Toko',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 12,
-                                              fontWeight: _paymentStatus == 'hutang' ? FontWeight.w700 : FontWeight.w500,
-                                              color: _paymentStatus == 'hutang' ? const Color(0xFFEF4444) : AppTheme.textMuted,
+                                          const SizedBox(width: 5),
+                                          Flexible(
+                                            child: Text(
+                                              'Hutang / Bon Toko',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 11.5,
+                                                fontWeight: _paymentStatus == 'hutang' ? FontWeight.w700 : FontWeight.w500,
+                                                color: _paymentStatus == 'hutang' ? const Color(0xFFEF4444) : AppTheme.textMuted,
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -917,15 +1046,18 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
                       ),
                     ],
 
-                    // SECTION FORM BELANJA MATERIAL (HANYA MUNCUL JIKA KATEGORI MATERIAL DIPILIH)
-                    if (_isMaterialPurchase) ...[
+                    // SECTION FORM BELANJA MATERIAL / DONASI BARANG
+                    if (_needsItemFields) ...[
                       Container(
                         margin: const EdgeInsets.only(bottom: 18),
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0F9FF),
+                          color: _isDonasiBarang ? const Color(0xFFECFDF5) : const Color(0xFFF0F9FF),
                           borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: AppTheme.primary.withValues(alpha: 0.3), width: 1.2),
+                          border: Border.all(
+                            color: (_isDonasiBarang ? const Color(0xFF059669) : AppTheme.primary).withValues(alpha: 0.35),
+                            width: 1.2,
+                          ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -934,20 +1066,48 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
                               children: [
                                 Container(
                                   padding: const EdgeInsets.all(7),
-                                  decoration: BoxDecoration(color: AppTheme.primary, borderRadius: BorderRadius.circular(8)),
-                                  child: const Icon(Icons.inventory_2_rounded, size: 16, color: Colors.white),
+                                  decoration: BoxDecoration(
+                                    color: _isDonasiBarang ? const Color(0xFF059669) : AppTheme.primary,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(
+                                    _isDonasiBarang ? Icons.card_giftcard_rounded : Icons.inventory_2_rounded,
+                                    size: 16,
+                                    color: Colors.white,
+                                  ),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Rincian Belanja Material Logistik Pos',
-                                    style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800, fontSize: 13, color: AppTheme.primaryDark),
+                                    _isDonasiBarang
+                                        ? 'Rincian Donasi Barang / Natura (Non-Kas)'
+                                        : 'Rincian Belanja Material Logistik Pos',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                      color: _isDonasiBarang ? const Color(0xFF065F46) : AppTheme.primaryDark,
+                                    ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                               ],
                             ),
+                            if (_isDonasiBarang) ...[
+                              const SizedBox(height: 12),
+                              DropdownButtonFormField<String>(
+                                isExpanded: true,
+                                value: _barangKategori,
+                                decoration: const InputDecoration(
+                                  labelText: 'Kategori Logistik Barang',
+                                  prefixIcon: Icon(Icons.category_rounded, size: 18),
+                                ),
+                                items: _barangKategoriOptions
+                                    .map((k) => DropdownMenuItem<String>(value: k, child: Text(k, overflow: TextOverflow.ellipsis)))
+                                    .toList(),
+                                onChanged: (val) => setState(() => _barangKategori = val ?? 'Material Bangunan'),
+                              ),
+                            ],
                             const SizedBox(height: 12),
 
                             // Segment: Pilih Material vs Material Baru
@@ -1147,8 +1307,8 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
                                   child: TextFormField(
                                     controller: _materialPriceController,
                                     keyboardType: TextInputType.number,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Harga Satuan (Rp)',
+                                    decoration: InputDecoration(
+                                      labelText: _isDonasiBarang ? 'Est. Harga Satuan (Rp)' : 'Harga Satuan (Rp)',
                                       prefixText: 'Rp ',
                                       hintText: 'Misal: 65.000',
                                     ),
@@ -1157,6 +1317,20 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
                                 ),
                               ],
                             ),
+                            if (_isDonasiBarang) ...[
+                              const SizedBox(height: 8),
+                              CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                activeColor: const Color(0xFF059669),
+                                value: _syncMaterial,
+                                onChanged: (v) => setState(() => _syncMaterial = v ?? true),
+                                title: Text(
+                                  'Masukkan otomatis ke Stok Gudang Material Pos',
+                                  style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF065F46)),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -1168,31 +1342,43 @@ class _FormTransactionScreenState extends State<FormTransactionScreen> {
                       keyboardType: TextInputType.number,
                       style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 16),
                       decoration: InputDecoration(
-                        labelText: _isMaterialPurchase ? 'Total Belanja Material (Rp)' : 'Nominal Transaksi (Rp)',
+                        labelText: _isDonasiBarang
+                            ? 'Estimasi Nilai Total Barang (Rp, Opsional)'
+                            : (_isMaterialPurchase ? 'Total Belanja Material (Rp)' : 'Nominal Transaksi (Rp)'),
                         prefixText: 'Rp ',
                         prefixStyle: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textMain),
-                        helperText: _isMaterialPurchase ? 'Otomatis dihitung dari (Jumlah × Harga Satuan)' : null,
+                        helperText: _isDonasiBarang
+                            ? 'Kosongkan atau isi 0 jika non-valuasi (sinkron otomatis dengan Harga Satuan)'
+                            : (_isMaterialPurchase ? 'Otomatis dihitung dari (Jumlah × Harga Satuan)' : null),
                       ),
+                      onChanged: (_) {
+                        if (_needsItemFields) {
+                          _recalculateUnitPriceFromTotal();
+                        }
+                      },
                       validator: (val) {
+                        if (_isDonasiBarang) return null;
                         if (val == null || val.trim().isEmpty) return 'Nominal wajib diisi';
                         return null;
                       },
                     ),
 
-                    const SizedBox(height: 16),
+                    if (!_isDonasiBarang) ...[
+                      const SizedBox(height: 16),
 
-                    // Metode Akun Selector
-                    DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: _metode,
-                      decoration: const InputDecoration(labelText: 'Metode Pembayaran'),
-                      items: const [
-                        DropdownMenuItem(value: 'kas_tunai', child: Text('Kas Tunai Lapangan', overflow: TextOverflow.ellipsis)),
-                        DropdownMenuItem(value: 'bank_bni', child: Text('Transfer Bank (BNI / Rekening)', overflow: TextOverflow.ellipsis)),
-                        DropdownMenuItem(value: 'piutang', child: Text('Talangan / Piutang', overflow: TextOverflow.ellipsis)),
-                      ],
-                      onChanged: (val) => setState(() => _metode = val ?? 'kas_tunai'),
-                    ),
+                      // Metode Akun Selector
+                      DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: _metode,
+                        decoration: const InputDecoration(labelText: 'Metode Pembayaran'),
+                        items: const [
+                          DropdownMenuItem(value: 'kas_tunai', child: Text('Kas Tunai Lapangan', overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(value: 'bank_bni', child: Text('Transfer Bank (BNI / Rekening)', overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(value: 'piutang', child: Text('Talangan / Piutang', overflow: TextOverflow.ellipsis)),
+                        ],
+                        onChanged: (val) => setState(() => _metode = val ?? 'kas_tunai'),
+                      ),
+                    ],
 
                     const SizedBox(height: 16),
 
